@@ -37,27 +37,36 @@ class PageController extends Controller
         return view('profile');
     }
 
-    public function log()
+    public function log(Request $request)
     {
-        return view('log');
+        $gameTitles = Game::published()->orderBy('title')->pluck('title');
+        $logs = $request->user()->gameLogs()->latest('date_played')->latest('id')->paginate(10);
+
+        return view('log', compact('gameTitles', 'logs'));
     }
 
     public function hi()
     {
         $kahitano = 'hi you are a user';
+
         return view('hi', ['kahitano' => $kahitano]);
     }
 
     public function storeLog(Request $request)
     {
         $validated = $request->validate([
-            'game_title'  => 'required|string|max:255',
+            'game_title' => 'required|string|max:255',
             'date_played' => 'required|date',
-            'status'      => 'required|in:Completed,Playing,Abandoned,Backlog',
-            'rating'      => 'required|integer|min:1|max:5',
-            'review'      => 'nullable|string|max:2000',
-            'tags'        => 'nullable|string|max:255',
+            'status' => 'required|in:Completed,Playing,Abandoned,Backlog',
+            'rating' => 'required|integer|min:1|max:5',
+            'review' => 'nullable|string|max:2000',
+            'tags' => 'nullable|string|max:255',
         ]);
+
+        // Link the log to the catalogue when the title matches a published game
+        $validated['game_id'] = Game::published()->where('title', $validated['game_title'])->value('id');
+
+        $request->user()->gameLogs()->create($validated);
 
         return redirect()
             ->route('log')
